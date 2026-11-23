@@ -50,13 +50,33 @@ def _augment(x, m=None):
     return x, tf.where(flip, tf.image.flip_left_right(m), m)
 
 
+def _indexed(arrays, sel, train, seed):
+    """Dataset that reads rows of in-memory numpy ``arrays`` by index.
+
+    ``from_tensor_slices(X[sel])`` would copy each array (twice: fancy indexing,
+    then into a TF constant), which blows past Colab's 12.7 GB RAM.
+    """
+    import tensorflow as tf
+
+    ds = tf.data.Dataset.from_tensor_slices(np.asarray(sel, dtype=np.int64))
+    if train:
+        ds = ds.shuffle(len(sel), seed=seed, reshuffle_each_iteration=True)
+    dtypes = [tf.as_dtype(a.dtype) for a in arrays]
+
+    def fetch(i):
+        outs = tf.numpy_function(lambda j: tuple(a[j] for a in arrays), [i], dtypes)
+        for o, a in zip(outs, arrays):
+            o.set_shape(a.shape[1:])
+        return tuple(outs)
+
+    return ds.map(fetch, num_parallel_calls=tf.data.AUTOTUNE)
+
+
 def seg_dataset(X, M, sel, train=False, batch_size=16, seed=42):
     """(image float 0..255, mask float 0/1) batches."""
     import tensorflow as tf
 
-    ds = tf.data.Dataset.from_tensor_slices((X[sel], M[sel]))
-    if train:
-        ds = ds.shuffle(len(sel), seed=seed, reshuffle_each_iteration=True)
+    ds = _indexed((X, M), sel, train, seed)
 
     def prep(x, m):
         x, m = tf.cast(x, tf.float32), tf.cast(m, tf.float32)
@@ -69,9 +89,7 @@ def cls_dataset(X, y, sel, n_classes, train=False, batch_size=64, seed=42, size=
     """(image float 0..255, one-hot) batches; ``size`` resizes on the fly (e.g. 64 for the small CNN)."""
     import tensorflow as tf
 
-    ds = tf.data.Dataset.from_tensor_slices((X[sel], y[sel]))
-    if train:
-        ds = ds.shuffle(len(sel), seed=seed, reshuffle_each_iteration=True)
+    ds = _indexed((X, y), sel, train, seed)
 
     def prep(x, t):
         x = tf.cast(x, tf.float32)

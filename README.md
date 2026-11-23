@@ -25,8 +25,26 @@ Balanced set of 1,693 images per class (11,851 total). Fixed stratified 70/10/20
 | v6 CNN, fair split (500/class, 3 seeds) | 0.335 ± 0.015 |
 | Frozen EfficientNetB0 features + logistic regression | 0.442 |
 | Frozen DenseNet121 features + MLP | 0.473 |
-| **Frozen EfficientNetB0 features + MLP** | **0.486** |
-| Fine-tuned EfficientNetB0 / U-Net | run v7 on a GPU |
+| Frozen EfficientNetB0 features + MLP | 0.486 |
+| CNN from scratch (1,693/class) | 0.426 |
+| **Fine-tuned EfficientNetB0 (Colab T4, ~6 min)** | **0.622** |
+
+The weakest class is `multi`, at about 42% recall. It is mostly confused with its own subtypes.
+
+## Results so far (segmentation)
+
+U-Net with an ImageNet EfficientNetB0 encoder, BCE + Dice loss, 256 px. 4,408 masked images, split 70/10/20, test n = 882.
+Trained on a Colab T4 (25 epochs, 12 min).
+
+| Type | Test Dice | Test IoU |
+|---|---|---|
+| Intraparenchymal | 0.696 | 0.612 |
+| Intraventricular | 0.632 | 0.542 |
+| Multiple | 0.571 | 0.460 |
+| Epidural | 0.496 | 0.399 |
+| Subdural | 0.491 | 0.382 |
+| Subarachnoid | 0.362 | 0.265 |
+| **All** | **0.579** | **0.484** |
 
 More data helps steadily: with EfficientNetB0 features + logistic regression on the same test set, 100/class scores 0.364,
 500/class 0.408, and 1,693/class 0.442.
@@ -83,6 +101,15 @@ when a GPU is present. Results are written to `MyDrive/hemorrhage/results/v7/`.
 * **Validation:** the CNNs validated and selected on the test set, and no seeds were set.
 * **QDA:** with about 400 samples per class but more than 590 PCA features, the class covariance is singular. v7 uses Ledoit–Wolf shrinkage.
 * **Resolution:** renders are 512×512, so the "full resolution" 256 px run in v5 was really half resolution.
+
+## Data audit
+
+* **Folder vs CSV labels:** the folder class agrees with `hemorrhage-labels.csv` for all 114,005 images, and no ID appears in two class folders.
+* **"No bleed" images:** 73 images that annotators marked as having no bleed still sit in hemorrhage folders. The course page says not to train on them.
+* **Near-empty normal slices:** `normal` has many near-empty slices (top of skull). 108 normal slices have under 5% tissue, against 1 in all other classes, which creates a possible shortcut.
+* **Duplicates:** 43 groups of byte-identical images under different IDs (87 images).
+* **Train/test near-copies:** 326 of the 2,371 test images have a near-identical training image (cosine ≥ 0.95 on EfficientNet features),
+  most likely neighbouring slices from the same patient.
 
 ## Known limitations
 
