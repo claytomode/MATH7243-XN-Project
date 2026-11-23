@@ -1,0 +1,23 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Data — CT renders + label CSVs are large; keep them local (see README)
+data/*
+!data/.gitkeep
+*.csv
+renders/
+flagged.txt
+
+# Model artifacts
+*.h5
+*.keras
+checkpoints/
+
+# Notebook HTML exports (regenerate from notebooks)
+exports/
+
+# OS
+.DS_Store
