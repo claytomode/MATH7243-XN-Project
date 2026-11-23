@@ -193,6 +193,7 @@ def build_index(
     renders_dir: Path = config.RENDERS_DIR,
     excluded_ids: set[str] | None = None,
     with_labels: bool = True,
+    cleaned: bool = False,
 ) -> pd.DataFrame:
     """One row per image present in *all* ``windows``.
 
@@ -206,7 +207,12 @@ def build_index(
     renders_dir = Path(renders_dir)
     if not renders_dir.is_dir():
         raise FileNotFoundError(f"renders folder not found: {renders_dir} (see README 'Data')")
-    excluded_ids = load_excluded_ids() if excluded_ids is None else excluded_ids
+    excluded_ids = load_excluded_ids() if excluded_ids is None else set(excluded_ids)
+    if cleaned:  # drop everything listed by scripts/clean_data.py
+        ex_path = config.DATA_DIR / "cleaned" / "exclusions.csv"
+        if not ex_path.exists():
+            raise FileNotFoundError(f"{ex_path} missing -- run `uv run python scripts/clean_data.py`")
+        excluded_ids |= set(pd.read_csv(ex_path)["Image"])
     rng = np.random.default_rng(seed)
 
     frames = []

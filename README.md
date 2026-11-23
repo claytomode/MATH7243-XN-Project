@@ -111,8 +111,58 @@ when a GPU is present. Results are written to `MyDrive/hemorrhage/results/v7/`.
 * **Train/test near-copies:** 326 of the 2,371 test images have a near-identical training image (cosine ≥ 0.95 on EfficientNet features),
   most likely neighbouring slices from the same patient.
 
+**Cleaning (v8).** `scripts/clean_data.py` writes `data/cleaned/{image_stats,exclusions}.csv`. The renders and CSVs
+are never modified. `build_index(cleaned=True)` applies the exclusions:
+
+| Reason | Images dropped |
+|---|---|
+| `label_conflict`: pixel-identical copies under different IDs **and different classes** (e.g. intraventricular vs multi) | 636 |
+| `duplicate`: pixel-identical copies with the same class (the first copy is kept) | 1,146 |
+| `near_empty`: under 5% tissue on the brain window | 431 |
+| `no_bleed`: annotated as no bleed, but in a hemorrhage folder | 73 |
+| `flagged`: flagged.txt and the corrupt ID | 8 |
+
+Kept: 111,719 of 114,013. The `multi` class loses the most (806).
+
+## Preprocessing comparison
+
+`scripts/compare_preprocessing.py`: frozen EfficientNetB0 features on 1,600 cleaned images per class, one fixed split,
+with only the preprocessing changing. Accuracy is validation / test.
+
+| Variant | LogReg | MLP |
+|---|---|---|
+| Baseline: brain / subdural / bone windows as RGB | 0.430 / 0.429 | 0.437 / 0.440 |
+| **Crop to the head bounding box** | 0.425 / 0.427 | **0.452 / 0.462** |
+| Crop + CLAHE | 0.415 / 0.434 | 0.420 / 0.437 |
+| Crop, max-contrast window instead of bone | 0.410 / 0.412 | 0.446 / 0.444 |
+
+v8 uses crop, no CLAHE, and the brain / subdural / bone windows. The differences are small, so preprocessing is not the main
+lever. This matches the literature: windowing matters, while CLAHE and skull stripping lack controlled evidence.
+The cleaned baseline is lower than the uncleaned v7 number because the test sets differ: cleaning removed duplicates that
+had copies in both train and test.
+
+## v8 (`notebooks/ML1_project_v8.ipynb`)
+
+```bash
+uv run python scripts/clean_data.py          # -> data/cleaned/
+uv run python scripts/pack_v8.py --crop      # -> data/packed_v8/ and data/colab_upload_v8/
+```
+
+Upload `data/colab_upload_v8/` to Drive as `MyDrive/hemorrhage_v8` and run the notebook on a T4. The changes:
+
+* **More data:** cleaned images, up to 4,000 training images per class, and a balanced val/test of 160/320 per class.
+* **Input:** 256 px with the head crop.
+* **Two heads:** a 7-class softmax plus 5 subtype sigmoids (the RSNA formulation), with the decoding picked on val
+  (`src/hemorrhage/v8.py`).
+* **Flip test-time augmentation.**
+
+Notebooks are generated from `notebooks/build_v6.py`, `build_v7.py` and `build_v8.py`. Edit the builder, not the `.ipynb`.
+
 ## Known limitations
 
 * **Per-image split:** the labels have no patient IDs, so neighbouring slices from one patient can land in both train and test.
   Absolute numbers are likely optimistic. Comparisons between models are fair because every model uses the same split.
 * **Balanced evaluation:** the real data is about 86% normal.
+* **No neighbouring slices:** the top RSNA 2019 solutions used neighbouring slices from the same scan
+  (2.5D input and sequence models). That needs the RSNA DICOM metadata (patient, study and slice position), which this
+  dataset does not include. It would also allow a proper patient-level split.
