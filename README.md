@@ -45,14 +45,53 @@ In Jupyter pick the project's `.venv` kernel.
 
 ## Data
 
-The data is **not** in this repo. Put it under `data/`:
+**Confidential, property of Zeta Surgical. Never commit it or post it publicly.**
+`data/` is git-ignored.
+
+Download it from the OneDrive folder linked on the Canvas project page
+("Brain CT image hemorrhage segmentation"): `renders/` (~10 GB) and
+`HemorrhageLabels/` (~110 MB). `Set2.zip` on Canvas is a duplicate of the
+intraventricular tracing CSV, so you don't need it. Lay it out as:
 
 ```
 data/
-  hemorrhage-labels.csv
-  flagged.txt
-  renders/<class>/<window>/ID_xxx.jpg
-  ... segmentation result CSVs
+  renders/<class>/<window>/ID_xxx.jpg       # unzip each class zip here
+  Segmentations/Hemorrhage Segmentation Project/
+    hemorrhage-labels.csv  flagged.txt  Results_*.csv  Segmentation Glossary.rtf
 ```
 
-Then set `BASE_DIR` in the notebook's first code cell to your `data/` path. It's currently hardcoded to one teammate's machine.
+To keep the data elsewhere, set `HEMORRHAGE_DATA_DIR=/path/to/data`.
+
+Check it:
+
+```bash
+uv run python scripts/check_data.py
+```
+
+## Shared code (`src/hemorrhage`)
+
+```python
+from hemorrhage.data import build_index, clean_segmentation_csvs, polygons_to_mask_and_area, split_indices
+from hemorrhage.tfdata import make_tf_dataset   # streams images from disk (full dataset)
+```
+
+* `build_index(samples_per_class=None)` lists every image present in all 4 windows, with
+  its folder class and the 5 subtype flags for multi-label training. Corrupt and flagged IDs are removed.
+* `clean_segmentation_csvs()` gives one row per annotated image. Use `has_bleed == False` to drop
+  images that turned out to have no bleed.
+* `split_indices()` gives a stratified train/val/test split. The test set matches the notebook's split.
+
+Bugs fixed compared with the notebook:
+* **Segmentation masks:** "Majority Label" polygons (55% of annotations) were parsed as empty masks.
+* **Intraventricular masks:** the tracing file (`ROI` column, about 1,500 images) was ignored.
+* **Exclusions:** flagged and corrupt images were still used for training.
+* **Validation:** the CNNs validated on the test set and set no seeds.
+
+## Training
+
+```bash
+uv run python scripts/train_cnn.py --per-class 500 --size 64        # notebook setup, fair split
+uv run python scripts/train_cnn.py --size 128 --seeds 0 1 2 --class-weight   # full data
+```
+
+Results go to `results/<run>/` (git-ignored).

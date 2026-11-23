@@ -21,3 +21,6 @@ exports/
 
 # OS
 .DS_Store
+
+# Training outputs
+results/
