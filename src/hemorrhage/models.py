@@ -36,3 +36,31 @@ def build_cnn(input_shape=(64, 64, 4), n_outputs: int = 7, multilabel: bool = Fa
         loss, metrics = "sparse_categorical_crossentropy", ["accuracy"]
     model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=lr), loss=loss, metrics=metrics)
     return model
+
+
+def build_finetune_classifier(n_classes: int = 7, size: int = 224, dropout: float = 0.3):
+    """ImageNet EfficientNetB0 + dropout + softmax head. Input: float 0..255 RGB.
+
+    Train in two stages: ``model.backbone.trainable = False`` first (head only),
+    then unfreeze everything except BatchNorm at a lower learning rate.
+    """
+    import tensorflow as tf
+
+    base = tf.keras.applications.EfficientNetB0(include_top=False, weights="imagenet", pooling="avg",
+                                                input_shape=(size, size, 3))
+    inp = tf.keras.Input((size, size, 3))
+    x = tf.keras.layers.Dropout(dropout)(base(inp))
+    out = tf.keras.layers.Dense(n_classes, activation="softmax", dtype="float32")(x)
+    model = tf.keras.Model(inp, out, name="effb0_classifier")
+    model.backbone = base
+    return model
+
+
+def unfreeze_except_bn(backbone) -> None:
+    """Make a pretrained backbone trainable but keep BatchNorm frozen (standard fine-tuning)."""
+    import tensorflow as tf
+
+    backbone.trainable = True
+    for layer in backbone.layers:
+        if isinstance(layer, tf.keras.layers.BatchNormalization):
+            layer.trainable = False

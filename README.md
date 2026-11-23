@@ -1,36 +1,35 @@
-# Intracranial Hemorrhage Classification from Head CT
+# Intracranial Hemorrhage Classification and Segmentation from Head CT
 
-ML1 (MATH 7243) team project. We classify head-CT slices into 7 classes:
-`normal`, `epidural`, `intraparenchymal`, `intraventricular`, `subarachnoid`, `subdural`, `multi`.
+ML1 (MATH 7243) XN project with Zeta Surgical. Deliverables: **classification** of CT slices into 7 classes
+(`normal`, `epidural`, `intraparenchymal`, `intraventricular`, `subarachnoid`, `subdural`, `multi`),
+**regression** (bleed size), and, most importantly, **segmentation** of the bleed.
 
 ## What's here
 
 | Path | Contents |
 |---|---|
-| `notebooks/ML1_project_v5.ipynb` | Current pipeline: data cleaning → LogReg / LDA / QDA / MLP / CNNs / MobileNetV2 transfer learning |
-| `notebooks/ML1_project_v4.ipynb` | Previous version (v5 mainly changes plot labels for a 2×3 confusion-matrix grid) |
-| `docs/` | Progress report (PDF) and meeting notes |
+| `notebooks/ML1_project_v7.ipynb` | **Current.** All models on one shared split: baselines, CNN, transfer learning, fine-tuning, U-Net. Runs locally or on Colab. |
+| `notebooks/ML1_project_v6.ipynb` | v5 pipeline on the shared code (4 windows, 500/class, 64 px) |
+| `notebooks/ML1_project_v4/v5.ipynb` | Original notebooks (v5 has the bugs listed below) |
+| `src/hemorrhage/` | Shared package: data cleaning, masks, splits, packed datasets, models, U-Net |
+| `scripts/` | `check_data.py`, `pack_for_colab.py`, `pretrained_features.py`, `train_unet.py`, `train_cnn.py` |
+| `docs/` | Progress report and meeting notes |
 
-## Pipeline (v5)
+## Results so far (classification)
 
-1. **Cleaning:** drop corrupt/flagged IDs (`flagged.txt`), collapse the subtype labels in
-   `hemorrhage-labels.csv` into one target class, parse segmentation-mask CSVs.
-2. **Dataset:** 500 images per class (3,500 total). Only IDs that exist in all 4 CT windows
-   (brain-bone, brain, max-contrast, subdural) are used; these are stacked as a 4-channel image.
-3. **Classic models:** flatten 64×64×4 → standardize → PCA (653 comps) → Logistic Regression, LDA, QDA, MLP.
-4. **Deep models:** CNNs at 64/128/256 px, augmentation, class weighting, MobileNetV2 transfer learning.
+Balanced set of 1,693 images per class (11,851 total). Fixed stratified 70/10/20 split. Test n = 2,371, chance = 0.143.
 
-Test accuracy (700 held-out images, chance ≈ 14%):
-
-| Model | Accuracy |
+| Model | Test accuracy |
 |---|---|
-| Logistic Regression | 0.25 |
-| LDA | 0.30 |
-| QDA | 0.33 |
-| MLP | 0.32 |
-| CNN (lower LR + He init, 64 px) | **0.37** |
-| CNN 128 px | **0.37** |
-| MobileNetV2 (frozen) | 0.30 |
+| v5 CNN (500/class, validated on test, single run) | 0.37 |
+| v6 CNN, fair split (500/class, 3 seeds) | 0.335 ± 0.015 |
+| Frozen EfficientNetB0 features + logistic regression | 0.442 |
+| Frozen DenseNet121 features + MLP | 0.473 |
+| **Frozen EfficientNetB0 features + MLP** | **0.486** |
+| Fine-tuned EfficientNetB0 / U-Net | run v7 on a GPU |
+
+More data helps steadily: with EfficientNetB0 features + logistic regression on the same test set, 100/class scores 0.364,
+500/class 0.408, and 1,693/class 0.442.
 
 ## Setup
 
@@ -38,20 +37,15 @@ Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-uv run jupyter lab
+uv run jupyter lab      # pick the project's .venv kernel
 ```
-
-In Jupyter pick the project's `.venv` kernel.
 
 ## Data
 
-**Confidential, property of Zeta Surgical. Never commit it or post it publicly.**
-`data/` is git-ignored.
+**Confidential, property of Zeta Surgical. Never commit it or post it publicly.** `data/` is git-ignored.
 
-Download it from the OneDrive folder linked on the Canvas project page
-("Brain CT image hemorrhage segmentation"): `renders/` (~10 GB) and
-`HemorrhageLabels/` (~110 MB). `Set2.zip` on Canvas is a duplicate of the
-intraventricular tracing CSV, so you don't need it. Lay it out as:
+Download it from the OneDrive folder linked on the Canvas project page: `renders/` (~10 GB, one zip per class) and
+`HemorrhageLabels/` (~110 MB). `Set2.zip` on Canvas duplicates the intraventricular tracing CSV, so you don't need it.
 
 ```
 data/
@@ -60,38 +54,38 @@ data/
     hemorrhage-labels.csv  flagged.txt  Results_*.csv  Segmentation Glossary.rtf
 ```
 
+Then:
+
+```bash
+uv run python scripts/check_data.py       # sanity check (114,005 images in all 4 windows)
+uv run python scripts/pack_for_colab.py   # -> data/packed/*.npz (~2.5 GB), used by v7 locally and on Colab
+```
+
 To keep the data elsewhere, set `HEMORRHAGE_DATA_DIR=/path/to/data`.
 
-Check it:
+## Running on a GPU (Colab)
 
-```bash
-uv run python scripts/check_data.py
-```
+The same v7 notebook runs on Colab:
 
-## Shared code (`src/hemorrhage`)
+1. Run `pack_for_colab.py` (above). It also builds `data/colab_upload/`.
+2. Upload `data/colab_upload/` to Google Drive as **`MyDrive/hemorrhage`**. Keep it private.
+3. Open `notebooks/ML1_project_v7.ipynb` in Colab (File → Upload notebook, or Open from GitHub),
+   choose **Runtime → Change runtime type → T4 GPU**, then **Run all**.
 
-```python
-from hemorrhage.data import build_index, clean_segmentation_csvs, polygons_to_mask_and_area, split_indices
-from hemorrhage.tfdata import make_tf_dataset   # streams images from disk (full dataset)
-```
+The first cell detects Colab, mounts Drive and copies the data to local disk. The fine-tuning and U-Net cells run only
+when a GPU is present. Results are written to `MyDrive/hemorrhage/results/v7/`.
 
-* `build_index(samples_per_class=None)` lists every image present in all 4 windows, with
-  its folder class and the 5 subtype flags for multi-label training. Corrupt and flagged IDs are removed.
-* `clean_segmentation_csvs()` gives one row per annotated image. Use `has_bleed == False` to drop
-  images that turned out to have no bleed.
-* `split_indices()` gives a stratified train/val/test split. The test set matches the notebook's split.
+## Fixes compared with v5
 
-Bugs fixed compared with the notebook:
-* **Segmentation masks:** "Majority Label" polygons (55% of annotations) were parsed as empty masks.
-* **Intraventricular masks:** the tracing file (`ROI` column, about 1,500 images) was ignored.
+* **Segmentation masks:** "Majority Label" polygons (55% of annotations) were parsed as **empty masks**, and the
+  intraventricular tracing file (`ROI` column, about 1,500 images) was ignored. 4,408 images now have masks instead of about 2,066.
 * **Exclusions:** flagged and corrupt images were still used for training.
-* **Validation:** the CNNs validated on the test set and set no seeds.
+* **Validation:** the CNNs validated and selected on the test set, and no seeds were set.
+* **QDA:** with about 400 samples per class but more than 590 PCA features, the class covariance is singular. v7 uses Ledoit–Wolf shrinkage.
+* **Resolution:** renders are 512×512, so the "full resolution" 256 px run in v5 was really half resolution.
 
-## Training
+## Known limitations
 
-```bash
-uv run python scripts/train_cnn.py --per-class 500 --size 64        # notebook setup, fair split
-uv run python scripts/train_cnn.py --size 128 --seeds 0 1 2 --class-weight   # full data
-```
-
-Results go to `results/<run>/` (git-ignored).
+* **Per-image split:** the labels have no patient IDs, so neighbouring slices from one patient can land in both train and test.
+  Absolute numbers are likely optimistic. Comparisons between models are fair because every model uses the same split.
+* **Balanced evaluation:** the real data is about 86% normal.
