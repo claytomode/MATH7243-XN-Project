@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
     "pandas>=3.1.1",
     "pillow>=13.0.0",
     "scikit-learn>=1.9.1",
@@ -17,3 +18,10 @@ dev = [
     "ipykernel>=7.4.0",
     "jupyterlab>=4.6.6",
 ]
+
+[build-system]
+requires = ["uv_build>=0.8.17,<0.9"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "hemorrhage"
