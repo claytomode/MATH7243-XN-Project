@@ -141,6 +141,14 @@ md("""
 * **Per-image split:** there are still no patient IDs, so neighbouring slices of one patient can sit in train and test.
 """)
 
+# Run the U-Net FIRST: tf.numpy_function keeps a reference to the 5 GB classification
+# arrays alive even after `del`, so loading them first crashed free Colab (12.7 GB RAM)
+# when the U-Net started. The segmentation data is ~1 GB and can stay resident.
+order = [0, 1, 8, 9, 2, 3, 4, 5, 6, 7, 10]
+cells = [cells[i] for i in order]
+for c, old, new in [(2, "## 4. Segmentation", "## 1. Segmentation"), (4, "## 1. Data", "## 2. Classification data"),
+                    (6, "## 2. Two-head", "## 3. Two-head"), (8, "## 3. Decoding", "## 4. Decoding")]:
+    cells[c].source = cells[c].source.replace(old, new)
 nb = nbf.v4.new_notebook(cells=cells)
 nb.metadata.update({"kernelspec": {"display_name": "Python 3 (ipykernel)", "language": "python", "name": "python3"},
                     "accelerator": "GPU", "colab": {"gpuType": "T4"}})

@@ -27,7 +27,13 @@ Balanced set of 1,693 images per class (11,851 total). Fixed stratified 70/10/20
 | Frozen DenseNet121 features + MLP | 0.473 |
 | Frozen EfficientNetB0 features + MLP | 0.486 |
 | CNN from scratch (1,693/class) | 0.426 |
-| **Fine-tuned EfficientNetB0 (Colab T4, ~6 min)** | **0.622** |
+| Fine-tuned EfficientNetB0 (v7, Colab T4, ~6 min) | 0.622 |
+| **v8: cleaned data, head crop, 256 px, ~25k train images, two-head EfficientNetB0, flip TTA (Colab T4, 23 min)** | **0.722** |
+
+v8 is tested on the cleaned, balanced 320/class test set (n = 2,240), so the comparison with v7 is close but not exact.
+Its macro-F1 is 0.722. Recall: intraventricular 0.84, normal 0.80, subarachnoid 0.74, intraparenchymal 0.70, subdural 0.70,
+epidural 0.68, multi **0.59** (v7: about 0.42). The plain softmax decoding won on val (0.702 against 0.66–0.67 for decoding
+the 5 subtype sigmoids), so the multi-label head helped as an extra training signal rather than as the decoder.
 
 The weakest class is `multi`, at about 42% recall. It is mostly confused with its own subtypes.
 
