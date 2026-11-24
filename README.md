@@ -52,6 +52,16 @@ Trained on a Colab T4 (25 epochs, 12 min).
 | Subarachnoid | 0.362 | 0.265 |
 | **All** | **0.579** | **0.484** |
 
+**v8 U-Net** (cleaned data + head crop, test n = 866): Dice **0.531**, IoU 0.433. By type: IPH 0.625,
+IVH 0.579, multiple 0.514, epidural 0.500, subdural 0.397, SAH 0.386.
+It is *lower* than v7, but the comparison mixes two changes:
+1. **Different test set.** Cleaning dropped duplicate images. In v7, copies of a slice could sit in both train and test,
+   which inflates v7's score.
+2. **Head crop.** v8 also crops to the head.
+
+To isolate them, retrain the v7 U-Net (no crop) on the cleaned split. Until then, report **v7 (0.579) as the best
+segmentation result, with that caveat**.
+
 More data helps steadily: with EfficientNetB0 features + logistic regression on the same test set, 100/class scores 0.364,
 500/class 0.408, and 1,693/class 0.442.
 
