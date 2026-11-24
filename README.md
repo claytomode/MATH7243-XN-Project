@@ -30,6 +30,16 @@ Balanced set of 1,693 images per class (11,851 total). Fixed stratified 70/10/20
 | Fine-tuned EfficientNetB0 (v7, Colab T4, ~6 min) | 0.622 |
 | **v8: cleaned data, head crop, 256 px, ~25k train images, two-head EfficientNetB0, flip TTA (Colab T4, 23 min)** | **0.722** |
 
+| **v9: ensemble of v8 EfficientNetB0 + EfficientNetB2 (two-head, flip TTA), picked on val** | **0.739** |
+
+**v9 (current best).** Test accuracy 0.739, macro-F1 0.740, on the same cleaned test set as v8.
+The ensemble was chosen on val: B0 + B2 scored 0.727, B2 alone 0.717, B0 alone 0.702.
+Recall: intraventricular 0.84, normal 0.81, subdural 0.75, subarachnoid 0.74, epidural 0.71, intraparenchymal 0.70, multi 0.62.
+Per-subtype ROC AUC (the metric papers report): epidural 0.975, intraventricular 0.977, subarachnoid 0.922,
+intraparenchymal 0.934, subdural 0.917, any hemorrhage 0.959. Published RSNA-scale systems reach about 0.95 or more per
+subtype, but they use full 3D scans and all 750k slices.
+A ConvNeXt-Tiny member was planned, but the free Colab session ended before it finished, at about 15 min per epoch.
+
 v8 is tested on the cleaned, balanced 320/class test set (n = 2,240), so the comparison with v7 is close but not exact.
 Its macro-F1 is 0.722. Recall: intraventricular 0.84, normal 0.80, subarachnoid 0.74, intraparenchymal 0.70, subdural 0.70,
 epidural 0.68, multi **0.59** (v7: about 0.42). The plain softmax decoding won on val (0.702 against 0.66–0.67 for decoding
@@ -59,8 +69,11 @@ It is *lower* than v7, but the comparison mixes two changes:
    which inflates v7's score.
 2. **Head crop.** v8 also crops to the head.
 
-To isolate them, retrain the v7 U-Net (no crop) on the cleaned split. Until then, report **v7 (0.579) as the best
-segmentation result, with that caveat**.
+**v9 settled it.** The v7 U-Net (no crop) on the cleaned split scores Dice **0.540** (IoU 0.444). By type:
+IPH 0.641, IVH 0.587, epidural 0.530, multiple 0.514, subdural 0.412, SAH 0.372.
+* **Crop:** almost no effect (0.540 vs 0.531).
+* **v7's 0.579 was inflated:** duplicate images appeared in both train and test.
+* **Report about 0.54 as the honest segmentation Dice.**
 
 More data helps steadily: with EfficientNetB0 features + logistic regression on the same test set, 100/class scores 0.364,
 500/class 0.408, and 1,693/class 0.442.
