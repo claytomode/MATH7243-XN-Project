@@ -1,7 +1,7 @@
 # Team notes: where the project stands
 
 Short writeup for the team. The details and every number's source are in the [README](README.md) and
-`notebooks/ML1_project_summary.ipynb`.
+`notebooks/00_summary.ipynb`.
 
 ## TL;DR
 
@@ -9,9 +9,9 @@ All three deliverables have working, reproducible results on the `shared-pipelin
 
 | Deliverable | Best result | Notebook |
 |---|---|---|
-| Classification (7 classes, chance 0.14) | **0.739** test accuracy, macro-F1 0.740 (was 0.37) | v9 |
-| Segmentation (U-Net) | **Dice 0.54** on cleaned data | v9 |
-| Regression (bleed size) | **R² 0.35** (log area), Spearman 0.59 | v10 |
+| Classification (7 classes, chance 0.14) | **0.739** test accuracy, macro-F1 0.740 (was 0.37) | `06` (v9) |
+| Segmentation (U-Net) | **Dice 0.54** on cleaned data | `06` (v9) |
+| Regression (bleed size) | **R² 0.35** (log area), Spearman 0.59 | `07` |
 
 ## What we fixed and cleaned
 
@@ -72,16 +72,17 @@ estimates are only as good as the outlines, which is another reason segmentation
 
 ## How to use the repo
 
-Start with `notebooks/ML1_project_summary.ipynb`. It shows every headline chart and opens without the data.
+Start with `notebooks/00_summary.ipynb`. It shows every headline chart and opens without the data.
 
 | Notebook | What it does |
 |---|---|
-| `ML1_project_summary` | All results and charts in one place (no data needed) |
-| `ML1_project_v10` | Regression: bleed size from features and from the U-Net outline |
-| `ML1_project_v9` | Best classifier (ensemble), per-subtype AUC, fair U-Net comparison |
-| `ML1_project_v8` | Cleaned data, head crop, 3× more training images, two-head classifier |
-| `ML1_project_v7` | All the class methods side by side: LogReg, LDA, QDA, CNN, transfer learning |
-| `ML1_project_v4`–`v6` | Original work and the first refactor |
+| `00_summary` | All results and charts in one place (no data needed) |
+| `01_original_v4`, `02_original_v5` | Original work (v4, v5) |
+| `03_shared_code_refactor` | v6: the v5 pipeline on shared, fixed code |
+| `04_baselines_and_transfer_learning` | v7: the class methods side by side (LogReg, LDA, QDA, CNN, transfer learning) |
+| `05_cleaned_data_two_head` | v8: cleaned data, head crop, 3× more training images, two-head classifier |
+| `06_ensemble_and_unet_check` | v9: best classifier (ensemble), per-subtype AUC, fair U-Net comparison; shows its run outputs |
+| `07_regression` | Regression: bleed size from features and from the U-Net outline |
 
 **Setup**
 1. Clone the repo, install [uv](https://docs.astral.sh/uv/), then run `uv sync`.

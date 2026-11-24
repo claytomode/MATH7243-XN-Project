@@ -8,13 +8,13 @@ ML1 (MATH 7243) XN project with Zeta Surgical. Deliverables: **classification** 
 
 | Path | Contents |
 |---|---|
-| `notebooks/ML1_project_summary.ipynb` | **Start here.** All headline results and charts. Reads only `reports/`, so it needs no data. |
-| `notebooks/ML1_project_v10.ipynb` | Regression: bleed area from images (Ridge / MLP on EfficientNet features) and from the U-Net mask |
-| `notebooks/ML1_project_v9.ipynb` | Classifier ensemble (EfficientNetB0 + B2), per-subtype AUC, fair U-Net comparison |
-| `notebooks/ML1_project_v8.ipynb` | Cleaned data, head crop, 3× data, two-head classifier, U-Net |
-| `notebooks/ML1_project_v7.ipynb` | All class baselines and models on one split: LogReg/LDA/QDA, CNN, transfer learning, fine-tuning, U-Net |
-| `notebooks/ML1_project_v6.ipynb` | v5 pipeline on the shared code (4 windows, 500/class, 64 px) |
-| `notebooks/ML1_project_v4/v5.ipynb` | Original notebooks (v5 has the bugs listed below) |
+| `notebooks/00_summary.ipynb` | **Start here.** All headline results and charts. Reads only `reports/`, so it needs no data. |
+| `notebooks/01_original_v4.ipynb`, `02_original_v5.ipynb` | Original notebooks (v4, v5); v5 has the bugs listed below |
+| `notebooks/03_shared_code_refactor.ipynb` | v6: the v5 pipeline on the shared code (4 windows, 500/class, 64 px) |
+| `notebooks/04_baselines_and_transfer_learning.ipynb` | v7: class methods (LogReg/LDA/QDA), CNN, transfer learning, fine-tuning, U-Net, all on one split |
+| `notebooks/05_cleaned_data_two_head.ipynb` | v8: cleaned data, head crop, 3× data, two-head classifier, U-Net |
+| `notebooks/06_ensemble_and_unet_check.ipynb` | v9 (**final classifier**): ensemble EfficientNetB0 + B2, per-subtype AUC, fair U-Net comparison; includes its Colab run outputs |
+| `notebooks/07_regression.ipynb` | Regression: bleed area from image features and from the U-Net mask |
 | `reports/` | Headline numbers (`results.json`), regression results and figure |
 | `src/hemorrhage/` | Shared package: data cleaning, masks, splits, packed datasets, models, U-Net, ensembles |
 | `scripts/` | Data checks, cleaning, packing, preprocessing comparison, training scripts |
@@ -52,7 +52,7 @@ the 5 subtype sigmoids), so the multi-label head helped as an extra training sig
 
 The weakest class is `multi`, at about 42% recall. It is mostly confused with its own subtypes.
 
-## Results so far (regression: bleed area, v10)
+## Results so far (regression: bleed area, `07_regression`)
 
 Target: bleed area in original 512 px pixels (log scale), on the same cleaned split as the U-Net (test n = 866).
 The median bleed is 884 px, 0.34% of the slice.
@@ -142,7 +142,7 @@ The same v7 notebook runs on Colab:
 
 1. Run `pack_for_colab.py` (above). It also builds `data/colab_upload/`.
 2. Upload `data/colab_upload/` to Google Drive as **`MyDrive/hemorrhage`**. Keep it private.
-3. Open `notebooks/ML1_project_v7.ipynb` in Colab (File → Upload notebook, or Open from GitHub),
+3. Open `notebooks/04_baselines_and_transfer_learning.ipynb` in Colab (File → Upload notebook, or Open from GitHub),
    choose **Runtime → Change runtime type → T4 GPU**, then **Run all**.
 
 The first cell detects Colab, mounts Drive and copies the data to local disk. The fine-tuning and U-Net cells run only
@@ -196,7 +196,7 @@ lever. This matches the literature: windowing matters, while CLAHE and skull str
 The cleaned baseline is lower than the uncleaned v7 number because the test sets differ: cleaning removed duplicates that
 had copies in both train and test.
 
-## v8 (`notebooks/ML1_project_v8.ipynb`)
+## v8 (`notebooks/05_cleaned_data_two_head.ipynb`)
 
 ```bash
 uv run python scripts/clean_data.py          # -> data/cleaned/

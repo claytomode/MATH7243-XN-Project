@@ -1,6 +1,6 @@
 """Labels, segmentation masks, dataset index and splitting.
 
-Ported from the first cells of ML1_project_v5.ipynb, with fixes:
+Ported from the first cells of notebooks/02_original_v5.ipynb, with fixes:
   * Masks: "Majority Label" polygons are a flat list of points, which the
     notebook's parser skipped, so ~55% of annotated images got an EMPTY mask.
     Both formats are handled now.

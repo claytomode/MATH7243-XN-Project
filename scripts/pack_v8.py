@@ -12,7 +12,7 @@ Classification (cls.npz)
 Segmentation (seg.npz)
   * every cleaned image with a bleed outline, same windows / crop, mask cropped identically
 
-Also builds data/colab_upload_v8/ = {data/packed_v8, src/hemorrhage, ML1_project_v8.ipynb}
+Also builds data/colab_upload_v8/ = {data/packed_v8, src/hemorrhage, 05_cleaned_data_two_head.ipynb}
 (hard links; upload it to Google Drive as MyDrive/hemorrhage_v8).
 """
 
@@ -108,7 +108,7 @@ def build_upload_folder():
         os.link(f, up / "data" / "packed_v8" / f.name)
     shutil.copytree(config.REPO_ROOT / "src" / "hemorrhage", up / "src" / "hemorrhage",
                     ignore=shutil.ignore_patterns("__pycache__"))
-    nb = config.REPO_ROOT / "notebooks" / "ML1_project_v8.ipynb"
+    nb = config.REPO_ROOT / "notebooks" / "05_cleaned_data_two_head.ipynb"
     if nb.exists():
         shutil.copy(nb, up)
     gb = sum(f.stat().st_size for f in OUT.glob("*.npz")) / 1e9

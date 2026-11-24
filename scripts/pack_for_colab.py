@@ -60,6 +60,6 @@ for f in PACKED_DIR.glob("*.npz"):
     os.link(f, up / "data" / "packed" / f.name)
 shutil.copytree(config.REPO_ROOT / "src" / "hemorrhage", up / "src" / "hemorrhage",
                 ignore=shutil.ignore_patterns("__pycache__"))
-shutil.copy(config.REPO_ROOT / "notebooks" / "ML1_project_v7.ipynb", up)
+shutil.copy(config.REPO_ROOT / "notebooks" / "04_baselines_and_transfer_learning.ipynb", up)
 size = sum(f.stat().st_size for f in PACKED_DIR.glob("*.npz")) / 1e9
 print(f"\npacked -> {PACKED_DIR} ({size:.1f} GB)\nupload  -> {up}  (as MyDrive/hemorrhage)")
