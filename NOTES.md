@@ -1,6 +1,6 @@
-# Team notes: where the project stands
+# Notes on what I did / where the project is
 
-Short writeup for the team. The details and every number's source are in the [README](README.md) and
+The details and every number's source are in the [README](README.md) and
 `notebooks/00_summary.ipynb`.
 
 ## TL;DR
@@ -9,8 +9,8 @@ All three deliverables have working, reproducible results on the `shared-pipelin
 
 | Deliverable | Best result | Notebook |
 |---|---|---|
-| Classification (7 classes, chance 0.14) | **0.739** test accuracy, macro-F1 0.740 (was 0.37) | `06` (v9) |
-| Segmentation (U-Net) | **Dice 0.54** on cleaned data | `06` (v9) |
+| Classification (7 classes, chance 0.14) | **0.739** test accuracy, macro-F1 0.740 (was 0.37) | `06` |
+| Segmentation (U-Net) | **Dice 0.54** on cleaned data | `06` |
 | Regression (bleed size) | **R² 0.35** (log area), Spearman 0.59 | `07` |
 
 ## What we fixed and cleaned
@@ -48,15 +48,14 @@ We kept 111,719 of 114,013 images. "Multi" lost the most (806).
 | `05_cleaned_data_two_head` (v8) | Cleaned data, head crop, 3× more data, two-head model | 0.722 |
 | **`06_ensemble_and_unet_check` (v9)** | **Ensemble: EfficientNetB0 + EfficientNetB2** | **0.739** |
 
-- **Per-subtype ROC AUC (`06`, v9),** the metric papers report: epidural 0.975, intraventricular 0.977, intraparenchymal 0.934,
-  subarachnoid 0.922, subdural 0.917, any bleed 0.959.
-- **Hardest class:** "multi" (several bleed types in one slice), at 0.62 recall. It's mostly confused with its own subtypes.
-- **Preprocessing:** cropping to the head helped a little. CLAHE contrast enhancement didn't, so we dropped it.
+- **our per-subtype ROC AUC**: epidural 0.975, intraventricular 0.977, intraparenchymal 0.934, subarachnoid 0.922, subdural 0.917, any bleed 0.959
+- **Hardest class:** "multi" (several bleed types in one slice), at 0.62 recall. It kept getting confused with one of the subtypes instead of multi.
+- **Preprocessing:** cropping to the head helped a little. I tried different image filters etc (like CLAME) but none really helped.
 
 **Segmentation:** U-Net with a pretrained EfficientNetB0 encoder, BCE + Dice loss.
 - **Score:** Dice **0.54** on cleaned data. By type: intraparenchymal 0.64, intraventricular 0.59, epidural 0.53,
   multiple 0.51, subdural 0.41, subarachnoid 0.37. Subarachnoid is hardest in published work too.
-- **The earlier 0.58 was inflated** by duplicate images in both train and test. Report 0.54.
+- The earlier 0.58 was inflated by duplicate images in both train and test. Report 0.54.
 
 **Regression (bleed size):** predict bleed area in pixels.
 
@@ -91,41 +90,23 @@ Start with `notebooks/00_summary.ipynb`. It shows every headline chart and opens
 4. Open a notebook with `uv run jupyter lab`. Training cells need a GPU: on Colab, upload `data/colab_upload_v8/` to
    Drive as `hemorrhage_v8` and pick a T4 runtime.
 
-**Colab gotchas**
+**Colab stuff**
 - **Free tier limits:** about 12.7 GB RAM and limited daily GPU time.
 - **Keep the tab open** while training; Colab ends the session if it closes.
 - **Saved results survive disconnects:** `06_ensemble_and_unet_check` saves each model's predictions to Drive as soon as it finishes, so a
   re-run skips finished models.
 
-**The data is Zeta Surgical's confidential property.** Never commit it or upload it anywhere public; `data/` is
-excluded from git. The raw images derive from the public RSNA 2019 hemorrhage dataset, but Zeta's annotations,
-renders and curation are theirs.
+## Caveats we can talk about in the writeup
 
-## Caveats to put in the paper
-
-- **Split by image, not patient.** The data has no patient IDs, so neighbouring slices from one scan can land in both
-  train and test. About 14% of test images have a near-identical training image. Absolute scores are likely a bit
+- **Split by image, not patient.** TThe data has no patient IDs, so images from the same patient can end up in both the training and test sets. About 14% of test images have a near-identical training image. Absolute scores are likely a bit
   optimistic, but comparisons between models are fair because they share one split.
 - **Balanced test set.** Real scans are about 86% normal, so real-world accuracy would look different.
-- **Single slices only.** The top RSNA 2019 solutions used neighbouring slices together. Our files don't include slice order.
 - **Regression is limited by segmentation.** Size estimates are only as good as the U-Net's outlines (Dice 0.54),
   especially for small bleeds.
 
-Suggested wording:
-> Because patient identifiers were unavailable, the split was performed at the image level; adjacent slices from the
-> same patient may appear in both training and test sets, so reported accuracies are likely optimistic, although
-> comparisons between models remain valid.
-
 ## Future work
 
-- **Patient-level split:** recover patient and slice IDs from the source RSNA DICOM metadata (Kaggle account and terms;
-  check with the professor first). It gives honest numbers; expect a few points lower.
-- **Neighbouring-slice models:** 2.5D input or a sequence model over the scan, the approach that won RSNA 2019. It's
-  likely the biggest accuracy gain left, but needs renders of slices Zeta's subset doesn't include.
+- **Patient-level split:** recover patient and slice IDs from the source data.
+- **Neighbouring-slice models:** 2.5D input or a sequence model over the scan is typically the best approach I saw in some papers / kaggle comps. This needs patient IDs and slice order, which our files don't include.
 - **Higher-resolution U-Net (512 px):** should help small bleeds, and with them both segmentation and regression.
 
-## Open items
-
-- [ ] Review and merge the `shared-pipeline` PR into `main`
-- [ ] Sinead: build on the U-Net in `src/hemorrhage/segmentation.py`, or keep a separate version (avoid duplicate work)
-- [ ] Write the paper sections: data cleaning, methods, results tables, caveats
