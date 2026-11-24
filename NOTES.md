@@ -39,14 +39,14 @@ We kept 111,719 of 114,013 images. "Multi" lost the most (806).
 
 **Classification: how we got from 0.37 to 0.739**
 
-| Version | Model | Test accuracy |
+| Notebook | Model | Test accuracy |
 |---|---|---|
-| v5 | Original CNN (tuned on test) | 0.370 |
-| v7 | Logistic regression / LDA / QDA on PCA (class methods) | 0.31 |
-| v7 | Frozen EfficientNet features + MLP | 0.484 |
-| v7 | Fine-tuned EfficientNetB0 | 0.622 |
-| v8 | Cleaned data, head crop, 3× more data, two-head model | 0.722 |
-| **v9** | **Ensemble: EfficientNetB0 + EfficientNetB2** | **0.739** |
+| `02_original_v5` (v5) | Original CNN (tuned on test) | 0.370 |
+| `04_baselines_and_transfer_learning` (v7) | Logistic regression / LDA / QDA on PCA (class methods) | 0.31 |
+| `04_baselines_and_transfer_learning` (v7) | Frozen EfficientNet features + MLP | 0.484 |
+| `04_baselines_and_transfer_learning` (v7) | Fine-tuned EfficientNetB0 | 0.622 |
+| `05_cleaned_data_two_head` (v8) | Cleaned data, head crop, 3× more data, two-head model | 0.722 |
+| **`06_ensemble_and_unet_check` (v9)** | **Ensemble: EfficientNetB0 + EfficientNetB2** | **0.739** |
 
 - **Per-subtype ROC AUC (v9),** the metric papers report: epidural 0.975, intraventricular 0.977, intraparenchymal 0.934,
   subarachnoid 0.922, subdural 0.917, any bleed 0.959.
