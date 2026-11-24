@@ -185,7 +185,6 @@ Upload `data/colab_upload_v8/` to Drive as `MyDrive/hemorrhage_v8` and run the n
   (`src/hemorrhage/v8.py`).
 * **Flip test-time augmentation.**
 
-Notebooks are generated from `notebooks/build_v6.py`, `build_v7.py` and `build_v8.py`. Edit the builder, not the `.ipynb`.
 
 ## Known limitations
 
