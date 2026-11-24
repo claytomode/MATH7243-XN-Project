@@ -60,12 +60,18 @@ The median bleed is 884 px, 0.34% of the slice.
 | Approach | MAE (px) | Median abs. % error | R² (log area) | Spearman ρ |
 |---|---|---|---|---|
 | Baseline: train median | 1,519 | 74% | 0.00 | — |
-| **Ridge regression** on frozen EfficientNetB0 features | **1,435** | **69%** | **0.14** | **0.38** |
+| Ridge regression on frozen EfficientNetB0 features | 1,435 | 69% | 0.14 | 0.38 |
 | MLP on the same features | 1,635 | 74% | −0.17 | 0.26 |
-| Area of the v8 U-Net mask | needs `data/models/unet_v8.keras` (from Drive `hemorrhage_v8/results/v8/`) | | | |
+| U-Net mask area (v8 U-Net, threshold 0.3) | 1,081 | 47% | −0.15 | 0.57 |
+| U-Net soft area (sum of pixel probabilities) | **1,067** | **46%** | 0.16 | 0.57 |
+| **Calibrated: log U-Net areas + Ridge, linear fit on val** | 1,212 | 49% | **0.35** | **0.59** |
 
-Direct regression from a global image embedding is weak. The features capture *that* there is a bleed, but not *where*
-it is or *how big*. Measuring the segmentation mask is the natural approach.
+* **Direct regression is weak.** A global image embedding captures *that* there is a bleed, not *where* or *how big*.
+* **Measuring the U-Net mask is much better** on absolute and % error and on rank correlation. Its log-scale R² is hurt by
+  the 10 test images (1.2%) where it finds no bleed at all.
+* **The calibrated combination** (fit on val only, scored once on test) gives the best R² and ρ.
+* **R² stays modest because area error follows segmentation error** (Dice about 0.54). A better U-Net, e.g. at 512 px,
+  is the way to improve it. The U-Net approach needs `data/models/unet_v8.keras`, from Drive `hemorrhage_v8/results/v8/`.
 
 ## Results so far (segmentation)
 
