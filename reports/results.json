@@ -1,0 +1,29 @@
+{
+  "_note": "Headline numbers copied from the run outputs (results JSON files on the team Drive, folder hemorrhage_v8/results; v7 on hemorrhage/results). Test sets: v6/v7 = uncleaned 1,693/class split (n=2,371); v8/v9 = cleaned 320/class split (n=2,240). Chance = 1/7.",
+  "classification_progression": [
+    {"version": "v5", "model": "CNN from scratch (original notebook, tuned on test)", "test_accuracy": 0.37},
+    {"version": "v6", "model": "CNN from scratch, fair split, 3 seeds", "test_accuracy": 0.335},
+    {"version": "v7", "model": "Logistic regression (PCA)", "test_accuracy": 0.314},
+    {"version": "v7", "model": "LDA (PCA)", "test_accuracy": 0.313},
+    {"version": "v7", "model": "QDA (PCA, shrinkage)", "test_accuracy": 0.310},
+    {"version": "v7", "model": "CNN from scratch (1,693/class)", "test_accuracy": 0.426},
+    {"version": "v7", "model": "EfficientNetB0 features + LogReg", "test_accuracy": 0.445},
+    {"version": "v7", "model": "EfficientNetB0 features + MLP", "test_accuracy": 0.484},
+    {"version": "v7", "model": "EfficientNetB0 fine-tuned", "test_accuracy": 0.622},
+    {"version": "v8", "model": "Cleaned + crop + 3x data + two-head EfficientNetB0", "test_accuracy": 0.722, "macro_f1": 0.722},
+    {"version": "v9", "model": "Ensemble EfficientNetB0 + EfficientNetB2", "test_accuracy": 0.739, "macro_f1": 0.740}
+  ],
+  "recall_by_class": {
+    "v8": {"normal": 0.800, "epidural": 0.681, "intraparenchymal": 0.703, "intraventricular": 0.841, "multi": 0.591, "subarachnoid": 0.738, "subdural": 0.700},
+    "v9": {"normal": 0.809, "epidural": 0.709, "intraparenchymal": 0.697, "intraventricular": 0.844, "multi": 0.619, "subarachnoid": 0.744, "subdural": 0.753}
+  },
+  "v9_subtype_auc": {"epidural": 0.975, "intraparenchymal": 0.934, "intraventricular": 0.977, "subarachnoid": 0.922, "subdural": 0.917, "any": 0.959},
+  "segmentation_dice": {
+    "v7 (uncleaned, no crop)": {"all": 0.579, "intraparenchymal": 0.696, "intraventricular": 0.632, "multiple": 0.571, "epidural": 0.496, "subdural": 0.491, "subarachnoid": 0.362},
+    "v9 (cleaned, no crop)": {"all": 0.540, "intraparenchymal": 0.641, "intraventricular": 0.587, "multiple": 0.514, "epidural": 0.530, "subdural": 0.412, "subarachnoid": 0.372},
+    "v8 (cleaned, head crop)": {"all": 0.531, "intraparenchymal": 0.625, "intraventricular": 0.579, "multiple": 0.514, "epidural": 0.500, "subdural": 0.397, "subarachnoid": 0.386}
+  },
+  "cleaning_exclusions": {"duplicate": 1146, "label_conflict": 636, "near_empty": 431, "no_bleed": 73, "flagged": 8, "kept": 111719, "total": 114013},
+  "preprocessing_ablation_mlp": {"baseline": {"val": 0.437, "test": 0.440}, "crop": {"val": 0.452, "test": 0.462}, "crop + CLAHE": {"val": 0.420, "test": 0.437}, "crop, max_contrast window": {"val": 0.446, "test": 0.444}},
+  "segmentation_mask_bug": {"usable_masks_v5_parser": 2066, "usable_masks_fixed": 4408}
+}

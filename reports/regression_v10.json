@@ -1,0 +1,23 @@
+{
+  "n_test": 866,
+  "results": {
+    "Baseline (train median)": {
+      "MAE_px": 1519.4965357967667,
+      "median_abs_pct_err": 73.67434884526101,
+      "R2_log": -0.0005928477739984839,
+      "spearman": NaN
+    },
+    "Ridge regression": {
+      "MAE_px": 1434.7070555830112,
+      "median_abs_pct_err": 68.73268914325291,
+      "R2_log": 0.14354641983262106,
+      "spearman": 0.3790764592884379
+    },
+    "MLP": {
+      "MAE_px": 1635.366412114326,
+      "median_abs_pct_err": 74.2973766451143,
+      "R2_log": -0.1727048136905911,
+      "spearman": 0.25824719727509626
+    }
+  }
+}

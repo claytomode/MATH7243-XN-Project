@@ -8,11 +8,16 @@ ML1 (MATH 7243) XN project with Zeta Surgical. Deliverables: **classification** 
 
 | Path | Contents |
 |---|---|
-| `notebooks/ML1_project_v7.ipynb` | **Current.** All models on one shared split: baselines, CNN, transfer learning, fine-tuning, U-Net. Runs locally or on Colab. |
+| `notebooks/ML1_project_summary.ipynb` | **Start here.** All headline results and charts. Reads only `reports/`, so it needs no data. |
+| `notebooks/ML1_project_v10.ipynb` | Regression: bleed area from images (Ridge / MLP on EfficientNet features) and from the U-Net mask |
+| `notebooks/ML1_project_v9.ipynb` | Classifier ensemble (EfficientNetB0 + B2), per-subtype AUC, fair U-Net comparison |
+| `notebooks/ML1_project_v8.ipynb` | Cleaned data, head crop, 3× data, two-head classifier, U-Net |
+| `notebooks/ML1_project_v7.ipynb` | All class baselines and models on one split: LogReg/LDA/QDA, CNN, transfer learning, fine-tuning, U-Net |
 | `notebooks/ML1_project_v6.ipynb` | v5 pipeline on the shared code (4 windows, 500/class, 64 px) |
 | `notebooks/ML1_project_v4/v5.ipynb` | Original notebooks (v5 has the bugs listed below) |
-| `src/hemorrhage/` | Shared package: data cleaning, masks, splits, packed datasets, models, U-Net |
-| `scripts/` | `check_data.py`, `pack_for_colab.py`, `pretrained_features.py`, `train_unet.py`, `train_cnn.py` |
+| `reports/` | Headline numbers (`results.json`), regression results and figure |
+| `src/hemorrhage/` | Shared package: data cleaning, masks, splits, packed datasets, models, U-Net, ensembles |
+| `scripts/` | Data checks, cleaning, packing, preprocessing comparison, training scripts |
 | `docs/` | Progress report and meeting notes |
 
 ## Results so far (classification)
@@ -46,6 +51,21 @@ epidural 0.68, multi **0.59** (v7: about 0.42). The plain softmax decoding won o
 the 5 subtype sigmoids), so the multi-label head helped as an extra training signal rather than as the decoder.
 
 The weakest class is `multi`, at about 42% recall. It is mostly confused with its own subtypes.
+
+## Results so far (regression: bleed area, v10)
+
+Target: bleed area in original 512 px pixels (log scale), on the same cleaned split as the U-Net (test n = 866).
+The median bleed is 884 px, 0.34% of the slice.
+
+| Approach | MAE (px) | Median abs. % error | R² (log area) | Spearman ρ |
+|---|---|---|---|---|
+| Baseline: train median | 1,519 | 74% | 0.00 | — |
+| **Ridge regression** on frozen EfficientNetB0 features | **1,435** | **69%** | **0.14** | **0.38** |
+| MLP on the same features | 1,635 | 74% | −0.17 | 0.26 |
+| Area of the v8 U-Net mask | needs `data/models/unet_v8.keras` (from Drive `hemorrhage_v8/results/v8/`) | | | |
+
+Direct regression from a global image embedding is weak. The features capture *that* there is a bleed, but not *where*
+it is or *how big*. Measuring the segmentation mask is the natural approach.
 
 ## Results so far (segmentation)
 
