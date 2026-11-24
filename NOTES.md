@@ -48,7 +48,7 @@ We kept 111,719 of 114,013 images. "Multi" lost the most (806).
 | `05_cleaned_data_two_head` (v8) | Cleaned data, head crop, 3× more data, two-head model | 0.722 |
 | **`06_ensemble_and_unet_check` (v9)** | **Ensemble: EfficientNetB0 + EfficientNetB2** | **0.739** |
 
-- **Per-subtype ROC AUC (v9),** the metric papers report: epidural 0.975, intraventricular 0.977, intraparenchymal 0.934,
+- **Per-subtype ROC AUC (`06`, v9),** the metric papers report: epidural 0.975, intraventricular 0.977, intraparenchymal 0.934,
   subarachnoid 0.922, subdural 0.917, any bleed 0.959.
 - **Hardest class:** "multi" (several bleed types in one slice), at 0.62 recall. It's mostly confused with its own subtypes.
 - **Preprocessing:** cropping to the head helped a little. CLAHE contrast enhancement didn't, so we dropped it.
@@ -94,7 +94,7 @@ Start with `notebooks/00_summary.ipynb`. It shows every headline chart and opens
 **Colab gotchas**
 - **Free tier limits:** about 12.7 GB RAM and limited daily GPU time.
 - **Keep the tab open** while training; Colab ends the session if it closes.
-- **Saved results survive disconnects:** v9 saves each model's predictions to Drive as soon as it finishes, so a
+- **Saved results survive disconnects:** `06_ensemble_and_unet_check` saves each model's predictions to Drive as soon as it finishes, so a
   re-run skips finished models.
 
 **The data is Zeta Surgical's confidential property.** Never commit it or upload it anywhere public; `data/` is
