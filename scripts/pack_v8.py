@@ -36,6 +36,8 @@ p.add_argument("--train-per-class", type=int, default=4000)
 p.add_argument("--crop", action="store_true")
 p.add_argument("--clahe", action="store_true")
 p.add_argument("--windows", nargs=3, default=["brain_window", "subdural_window", "brain_bone_window"])
+p.add_argument("--seg-only", action="store_true", help="only write the segmentation file")
+p.add_argument("--seg-name", default="seg.npz", help="segmentation file name, e.g. seg_nocrop.npz")
 args = p.parse_args()
 OUT = config.DATA_DIR / "packed_v8"
 EVAL_PER_CLASS = 1600
@@ -56,12 +58,7 @@ def load_all(fn, items):
         return list(ex.map(fn, items, chunksize=64))
 
 
-if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True)
-    W = tuple(args.windows)
-    kw = dict(size=args.size, crop=args.crop, use_clahe=args.clahe)
-
-    # ---- classification ----
+def pack_classification(W, kw):
     full = build_index(windows=W, cleaned=True)                      # all cleaned images
     pool = build_index(samples_per_class=EVAL_PER_CLASS, seed=42, windows=W, cleaned=True)
     y_pool = pool["target_class"].map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
@@ -85,9 +82,9 @@ if __name__ == "__main__":
     np.savez_compressed(OUT / "cls.npz", X=X, y=y, S=cidx[SUBTYPES].to_numpy(np.float32),
                         split=cidx["split"].to_numpy(), image=cidx["Image"].to_numpy(),
                         classes=np.array(CLASSES), meta=np.array(str(vars(args))))
-    del X
 
-    # ---- segmentation ----
+
+def pack_segmentation(W, kw):
     ex_ids = set(pd.read_csv(config.DATA_DIR / "cleaned" / "exclusions.csv")["Image"])
     seg = clean_segmentation_csvs()
     seg = seg[seg["has_bleed"] & ~seg["Image"].isin(ex_ids)]
@@ -97,12 +94,13 @@ if __name__ == "__main__":
     s_tr, s_va, s_te = split_indices(sidx["annotation_type"], seed=42)
     s_split = np.empty(len(sidx), dtype="<U5")
     s_split[s_tr], s_split[s_va], s_split[s_te] = "train", "val", "test"
-    np.savez_compressed(OUT / "seg.npz", X=np.stack([r[0] for r in res]),
+    np.savez_compressed(OUT / args.seg_name, X=np.stack([r[0] for r in res]),
                         M=np.stack([r[1] for r in res])[..., None], type=sidx["annotation_type"].to_numpy(),
                         image=sidx["Image"].to_numpy(), split=s_split, meta=np.array(str(vars(args))))
-    print(f"segmentation: {len(sidx):,} images")
+    print(f"segmentation: {len(sidx):,} images -> {OUT / args.seg_name}")
 
-    # ---- Colab upload folder ----
+
+def build_upload_folder():
     up = config.DATA_DIR / "colab_upload_v8"
     shutil.rmtree(up, ignore_errors=True)
     (up / "data" / "packed_v8").mkdir(parents=True)
@@ -115,3 +113,14 @@ if __name__ == "__main__":
         shutil.copy(nb, up)
     gb = sum(f.stat().st_size for f in OUT.glob("*.npz")) / 1e9
     print(f"packed -> {OUT} ({gb:.2f} GB compressed)\nupload -> {up} (as MyDrive/hemorrhage_v8)")
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    W = tuple(args.windows)
+    kw = dict(size=args.size, crop=args.crop, use_clahe=args.clahe)
+    if not args.seg_only:
+        pack_classification(W, kw)
+    pack_segmentation(W, kw)
+    if not args.seg_only:
+        build_upload_folder()
