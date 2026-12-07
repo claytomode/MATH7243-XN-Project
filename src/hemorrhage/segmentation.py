@@ -51,11 +51,19 @@ def _conv_block(x, filters):
     return x
 
 
-def build_unet(size: int = 256, pretrained: bool = True) -> tf.keras.Model:
-    """U-Net with an ImageNet EfficientNetB0 encoder. Input: float 0..255 RGB."""
+def build_unet(size: int = 256, pretrained: bool = True,
+               backbone: str = "B0") -> tf.keras.Model:
+    """U-Net with an EfficientNet encoder. Input: float 0..255 RGB."""
+    encoders = {
+        "B0": tf.keras.applications.EfficientNetB0,
+        "B2": tf.keras.applications.EfficientNetB2,
+        "B3": tf.keras.applications.EfficientNetB3,
+    }
     inp = layers.Input((size, size, 3))
-    enc = tf.keras.applications.EfficientNetB0(
-        include_top=False, weights="imagenet" if pretrained else None, input_tensor=inp)
+    enc = encoders[backbone](
+        include_top=False,
+        weights="imagenet" if pretrained else None,
+        input_tensor=inp)
     skips = [enc.get_layer(n).output for n in _SKIPS]
     x = enc.get_layer("top_activation").output  # /32
     for skip, f in zip(reversed(skips), [256, 128, 64, 32]):
@@ -65,7 +73,7 @@ def build_unet(size: int = 256, pretrained: bool = True) -> tf.keras.Model:
     x = layers.UpSampling2D()(x)
     x = _conv_block(x, 16)
     out = layers.Conv2D(1, 1, activation="sigmoid", dtype="float32")(x)
-    model = tf.keras.Model(inp, out, name="unet_effb0")
+    model = tf.keras.Model(inp, out, name=f"unet_eff{backbone.lower()}")
     model.encoder = enc
     return model
 
@@ -84,13 +92,38 @@ def bce_dice_loss(y_true, y_pred):
     return tf.reduce_mean(tf.keras.losses.binary_crossentropy(y_true, y_pred)) + (1 - dice_coef(y_true, y_pred))
 
 
+def dice_loss(y_true, y_pred):
+    return 1 - dice_coef(y_true, y_pred)
+
+
+def weighted_bce_dice_loss(y_true, y_pred):
+    bce = tf.reduce_mean(tf.keras.losses.binary_crossentropy(y_true, y_pred))
+    return bce + 2 * (1 - dice_coef(y_true, y_pred))
+
+
+def tversky_coef(y_true, y_pred, alpha=0.3, beta=0.7, smooth=0.5):
+    """Tversky coefficient; penalizes false negatives more heavily by default."""
+    y_true = tf.reshape(tf.cast(y_true, tf.float32), [tf.shape(y_true)[0], -1])
+    y_pred = tf.reshape(tf.cast(y_pred, tf.float32), [tf.shape(y_pred)[0], -1])
+    tp = tf.reduce_sum(y_true * y_pred, axis=1)
+    fp = tf.reduce_sum((1 - y_true) * y_pred, axis=1)
+    fn = tf.reduce_sum(y_true * (1 - y_pred), axis=1)
+    return tf.reduce_mean((tp + smooth) / (tp + alpha * fp + beta * fn + smooth))
+
+
+def bce_tversky_loss(y_true, y_pred):
+    bce = tf.reduce_mean(tf.keras.losses.binary_crossentropy(y_true, y_pred))
+    return bce + (1 - tversky_coef(y_true, y_pred))
+
+
 def hard_dice(y_true, y_pred):
     return dice_coef(y_true, tf.cast(y_pred > 0.5, tf.float32))
 
 
-def compile_unet(model, lr=1e-3):
-    model.compile(optimizer=tf.keras.optimizers.Adam(lr), loss=bce_dice_loss,
-                  metrics=[hard_dice, tf.keras.metrics.BinaryIoU(target_class_ids=[1], name="iou")])
+def compile_unet(model, lr=1e-3, loss_fn=bce_dice_loss):
+    model.compile(optimizer=tf.keras.optimizers.Adam(lr), loss=loss_fn,
+                  metrics=[hard_dice, tf.keras.metrics.BinaryIoU(
+                      target_class_ids=[1], name="iou")])
     return model
 
 
@@ -106,47 +139,86 @@ def per_image_scores(y_true: np.ndarray, y_prob: np.ndarray, thr=0.5) -> pd.Data
 # ---------------------------------------------------------------------------
 # Training (shared by scripts/train_unet.py and the v7 notebook)
 # ---------------------------------------------------------------------------
-def train_unet(d, tr, va, te, epochs=40, warmup=3, batch_size=16, verbose=2):
-    """Two-stage training on packed arrays ``d`` (from ``load_seg()``). Returns (model, results)."""
+def train_unet(d, tr, va, te=None, epochs=40, warmup=3,
+               batch_size=16, verbose=2,
+               loss_fn=bce_dice_loss, backbone="B0"):
+    """Two-stage training on packed arrays.
+
+    Selects threshold on validation data. Test evaluation is optional
+    so multiple configurations can be compared without using the test set.
+    """
     X, M = d["X"], d["M"]
     train_ds = seg_dataset(X, M, tr, train=True, batch_size=batch_size)
-    val_ds, test_ds = seg_dataset(X, M, va, batch_size=batch_size), seg_dataset(X, M, te, batch_size=batch_size)
+    val_ds = seg_dataset(X, M, va, batch_size=batch_size)
 
-    model = build_unet(X.shape[1])
+    model = build_unet(X.shape[1], backbone=backbone)
     model.encoder.trainable = False  # stage 1: decoder only
-    compile_unet(model, lr=1e-3)
-    model.fit(train_ds, validation_data=val_ds, epochs=warmup, verbose=verbose)
+    compile_unet(model, lr=1e-3, loss_fn=loss_fn)
+    warmup_hist = model.fit(train_ds, validation_data=val_ds,
+                            epochs=warmup, verbose=verbose)
 
     unfreeze_except_bn(model.encoder)  # stage 2: fine-tune everything
-    compile_unet(model, lr=1e-4)
+    compile_unet(model, lr=1e-4, loss_fn=loss_fn)
     t0 = time.time()
-    hist = model.fit(train_ds, validation_data=val_ds, epochs=epochs, verbose=verbose, callbacks=[
-        tf.keras.callbacks.EarlyStopping(monitor="val_hard_dice", mode="max", patience=6,
-                                         restore_best_weights=True),
-        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_hard_dice", mode="max", factor=0.5, patience=3)])
+    hist = model.fit(
+        train_ds, validation_data=val_ds,
+        epochs=epochs, verbose=verbose, callbacks=[
+            tf.keras.callbacks.EarlyStopping(
+                monitor="val_hard_dice", mode="max", patience=6,
+                restore_best_weights=True),
+            tf.keras.callbacks.ReduceLROnPlateau(
+                monitor="val_hard_dice", mode="max",
+                factor=0.5, patience=3)
+        ])
     minutes = (time.time() - t0) / 60
 
-    # threshold chosen on val, reported on test
+    # Threshold chosen on validation data.
     pv = model.predict(val_ds, verbose=0)
-    val_by_thr = {t: float(per_image_scores(M[va], pv, t).dice.mean()) for t in (0.3, 0.4, 0.5, 0.6, 0.7)}
+    val_by_thr = {
+        t: float(per_image_scores(M[va], pv, t).dice.mean())
+        for t in (0.3, 0.4, 0.5, 0.6, 0.7)
+    }
     thr = max(val_by_thr, key=val_by_thr.get)
-    prob = model.predict(test_ds, verbose=0)
-    scores = per_image_scores(M[te], prob, thr).assign(type=d["type"][te])
-    per_type = scores.groupby("type")[["dice", "iou"]].mean().round(3)
-    print(per_type.to_string())
-    print(f"\nTEST Dice {scores.dice.mean():.3f} | IoU {scores.iou.mean():.3f} "
-          f"(threshold {thr} from val, n={len(te)}, {minutes:.1f} min)")
-    return model, {"test_dice": float(scores.dice.mean()), "test_iou": float(scores.iou.mean()),
-                   "threshold": thr, "val_dice_by_threshold": val_by_thr,
-                   "per_type": per_type.to_dict(orient="index"), "epochs": len(hist.history["loss"]),
-                   "minutes": round(minutes, 1), "prob": prob, "scores": scores}
+    val_scores = per_image_scores(M[va], pv, thr).assign(type=d["type"][va])
+
+    results = {
+        "val_dice": float(val_scores.dice.mean()),
+        "val_iou": float(val_scores.iou.mean()),
+        "threshold": thr,
+        "val_dice_by_threshold": val_by_thr,
+        "warmup_history": warmup_hist.history,
+        "history": hist.history,
+        "epochs": len(hist.history["loss"]),
+        "minutes": round(minutes, 1),
+        "prob": pv,
+        "scores": val_scores
+    }
+
+    # Only evaluate test data when explicitly provided.
+    if te is not None:
+        test_ds = seg_dataset(X, M, te, batch_size=batch_size)
+        prob = model.predict(test_ds, verbose=0)
+        scores = per_image_scores(M[te], prob, thr).assign(type=d["type"][te])
+        per_type = scores.groupby("type")[["dice", "iou"]].mean().round(3)
+
+        print(per_type.to_string())
+        print(f"\nTEST Dice {scores.dice.mean():.3f} | IoU {scores.iou.mean():.3f} "
+              f"(threshold {thr} from val, n={len(te)}, {minutes:.1f} min)")
+
+        results.update(
+            test_dice=float(scores.dice.mean()),
+            test_iou=float(scores.iou.mean()),
+            per_type=per_type.to_dict(orient="index"),
+            prob=prob, scores=scores
+        )
+
+    return model, results
 
 
-def plot_examples(d, te, prob, scores, out_path=None):
+def plot_examples(d, te, prob, scores, out_path=None, thr=0.5):
     """Best / median / worst test image per type. Green = annotation, red = prediction."""
     import matplotlib.pyplot as plt
 
-    thr = 0.5
     types = sorted(scores["type"].unique())
     fig, axes = plt.subplots(len(types), 3, figsize=(9, 3 * len(types)), squeeze=False)
     for r, t in enumerate(types):
