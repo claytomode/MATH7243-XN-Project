@@ -15,6 +15,13 @@ ML1 (MATH 7243) XN project with Zeta Surgical. Deliverables: **classification** 
 | `notebooks/05_cleaned_data_two_head.ipynb` | v8: cleaned data, head crop, 3× data, two-head classifier, U-Net |
 | `notebooks/06_ensemble_and_unet_check.ipynb` | v9 (**final classifier**): ensemble EfficientNetB0 + B2, per-subtype AUC, fair U-Net comparison; includes its Colab run outputs |
 | `notebooks/07_regression.ipynb` | Regression: bleed area from image features and from the U-Net mask |
+| `notebooks/08_uncertainty.ipynb` | Uncertainty of the v9 results: bootstrap 95% CIs, McNemar's test (ensemble vs B0), per-image U-Net Dice |
+| `notebooks/09_prevalence.ipynb` | v9 ensemble at real-world prevalence (~86% normal): precision, accuracy, any-bleed sensitivity/specificity/PPV |
+| `notebooks/10_classical_on_features.ipynb` | LogReg, SVM, random forest and gradient boosting on EfficientNetB0 features |
+| `notebooks/11_cam.ipynb` | Class activation maps vs the bleed masks (pointing game, energy inside the mask) |
+| `notebooks/12_unet_tversky.ipynb` | U-Net retrained with BCE + Tversky loss to miss fewer small bleeds, compared with BCE + Dice |
+| `notebooks/13_size_regressor.ipynb` | EfficientNetB0 fine-tuned to predict bleed size directly, combined with the U-Net's area estimate |
+| `notebooks/14_segmentation_improvements.ipynb` | Segmentation experiments: alternative losses, larger EfficientNet encoders |
 | `reports/` | Headline numbers (`results.json`), regression results and figure |
 | `src/hemorrhage/` | Shared package: data cleaning, masks, splits, packed datasets, models, U-Net, ensembles |
 | `scripts/` | Data checks, cleaning, packing, preprocessing comparison, training scripts |
