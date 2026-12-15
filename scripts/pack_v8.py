@@ -54,7 +54,7 @@ def _img_mask(item, size, crop, use_clahe):
 
 
 def load_all(fn, items):
-    with ProcessPoolExecutor() as ex:
+    with ProcessPoolExecutor(max_workers=2) as ex:
         return list(ex.map(fn, items, chunksize=64))
 
 
@@ -90,12 +90,32 @@ def pack_segmentation(W, kw):
     seg = seg[seg["has_bleed"] & ~seg["Image"].isin(ex_ids)]
     sidx = seg.merge(build_index(windows=W, with_labels=False).drop(columns="target_class"), on="Image")
     pairs = list(zip(sidx[list(W)].itertuples(index=False, name=None), sidx["polygons"]))
-    res = load_all(partial(_img_mask, **kw), pairs)
+    #res = load_all(partial(_img_mask, **kw), pairs)
+    # Preallocate arrays
+    n = len(pairs)
+    size = kw["size"]
+
+    X = np.empty((n, size, size, 3), dtype=np.uint8)
+    M = np.empty((n, size, size, 1), dtype=np.uint8)
+
+    # Process images incrementally
+    with ProcessPoolExecutor(max_workers=2) as ex:
+        for i, (img, mask) in enumerate(
+            ex.map(partial(_img_mask, **kw),
+                   pairs, chunksize=16)
+        ):
+            X[i] = img
+            M[i, ..., 0] = mask
+
+            if (i + 1) % 100 == 0:
+                print(f"Processed {i+1}/{n}", flush=True)
     s_tr, s_va, s_te = split_indices(sidx["annotation_type"], seed=42)
     s_split = np.empty(len(sidx), dtype="<U5")
     s_split[s_tr], s_split[s_va], s_split[s_te] = "train", "val", "test"
-    np.savez_compressed(OUT / args.seg_name, X=np.stack([r[0] for r in res]),
-                        M=np.stack([r[1] for r in res])[..., None], type=sidx["annotation_type"].to_numpy(),
+    np.savez_compressed(OUT / args.seg_name,
+                        X=X,
+                        M=M,
+                        type=sidx["annotation_type"].to_numpy(),
                         image=sidx["Image"].to_numpy(), split=s_split, meta=np.array(str(vars(args))))
     print(f"segmentation: {len(sidx):,} images -> {OUT / args.seg_name}")
 
