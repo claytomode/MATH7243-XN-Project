@@ -18,7 +18,6 @@ ML1 (MATH 7243) XN project with Zeta Surgical. Deliverables: **classification** 
 | `reports/` | Headline numbers (`results.json`), regression results and figure |
 | `src/hemorrhage/` | Shared package: data cleaning, masks, splits, packed datasets, models, U-Net, ensembles |
 | `scripts/` | Data checks, cleaning, packing, preprocessing comparison, training scripts |
-| `docs/` | Progress report and meeting notes |
 
 ## Results so far (classification)
 
